@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trade & Reflect | Professional Terminal</title>
+    
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- 3. Tailwind Configuration -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+            },
+            colors: {
+              gunmetal: {
+                800: '#1e293b',
+                900: '#0f172a',
+                950: '#020617',
+              },
+              gold: {
+                400: '#fbbf24',
+                500: '#f59e0b',
+                600: '#d97706',
+              },
+              neon: {
+                green: '#10b981', 
+                blue: '#3b82f6',
+                purple: '#8b5cf6',
+                red: '#ef4444',
+              }
+            },
+            backgroundImage: {
+              'grid-pattern': "linear-gradient(to right, #1e293b 1px, transparent 1px), linear-gradient(to bottom, #1e293b 1px, transparent 1px)",
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- 4. Custom CSS -->
+    <style>
+      body {
+        background-color: #020617;
+        color: #e2e8f0;
+        overflow: hidden; 
+      }
+      
+      /* Subtle Vertical Grid Lines (Financial Terminal Look) */
+      .bg-grid {
+        background-size: 100% 100%;
+        background-image: repeating-linear-gradient(to right, #1e293b 0 1px, transparent 1px 12.5%);
+      }
+
+      /* Custom Scrollbar */
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent; 
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #334155; 
+        border-radius: 3px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #475569; 
+      }
+
+      /* Animation Utilities */
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.4s ease-out forwards;
+      }
+    </style>
+
+    <!-- 5. Import Map for Libraries -->
+    <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "recharts": "https://esm.sh/recharts@2.12.2",
+    "lucide-react": "https://esm.sh/lucide-react@0.344.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "vite": "https://aistudiocdn.com/vite@^7.2.6",
+    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.1.1"
+  }
+}
+</script>
+
+    <!-- 6. Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- 7. Application Logic -->
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useMemo } from 'react';
+        import ReactDOM from 'react-dom/client';
+        import { 
+            ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, 
+            CartesianGrid, PieChart, Pie, Cell, Legend 
+        } from 'recharts';
+        import { 
+            Book, LineChart, BrainCircuit, Plus, Trash2, Calendar, 
+            BookOpen, Clock, Activity, Calculator, Save, TrendingUp, 
+            TrendingDown, Percent, DollarSign, Target, AlertCircle, 
+            Flame, CheckCircle2, Circle, Bell, BellRing, History
+        } from 'lucide-react';
+
+        // --- TYPES ---
+        // (TypeScript interfaces are stripped by Babel, but kept here for clarity)
+        
+        // --- CONSTANTS ---
+        const MOODS = [
+            { label: 'Excited', emoji: '🤩', value: 5 },
+            { label: 'Happy', emoji: '😊', value: 4 },
+            { label: 'Calm', emoji: '😌', value: 3 },
+            { label: 'Neutral', emoji: '😐', value: 2 },
+            { label: 'Stressed', emoji: '😫', value: 1 },
+            { label: 'Sad', emoji: '😢', value: 0 },
+        ];
+
+        const ACTIVITIES = [
+            'Trading', 'Workout', 'Reading', 'Meditation', 'Coding', 'Socializing', 'Gaming', 'Learning'
+        ];
+
+        const STRATEGIES = [
+            'Scalp', 'Day Trade', 'Swing', 'Trend Following', 'Breakout', 'Reversal', 'HODL'
+        ];
+
+        const EMOTIONS = [
+            'Disciplined', 'FOMO', 'Fear', 'Greed', 'Patient', 'Revenge', 'Confident', 'Hesitant'
+        ];
+
+        // --- STORAGE SERVICE ---
+        const JOURNAL_KEY = 'trade_reflect_journal';
+        const TRADES_KEY = 'trade_reflect_trades';
+
+        const StorageService = {
+            getJournalEntries: () => {
+                try {
+                    const data = localStorage.getItem(JOURNAL_KEY);
+                    return data ? JSON.parse(data) : [];
+                } catch (e) {
+                    console.error("Failed to load journal", e);
+                    return [];
+                }
+            },
+            saveJournalEntry: (entry) => {
+                const current = StorageService.getJournalEntries();
+                const updated = [entry, ...current];
+                localStorage.setItem(JOURNAL_KEY, JSON.stringify(updated));
+                return updated;
+            },
+            deleteJournalEntry: (id) => {
+                const current = StorageService.getJournalEntries();
+                const updated = current.filter(e => e.id !== id);
+                localStorage.setItem(JOURNAL_KEY, JSON.stringify(updated));
+                return updated;
+            },
+            getTradeEntries: () => {
+                try {
+                    const data = localStorage.getItem(TRADES_KEY);
+                    return data ? JSON.parse(data) : [];
+                } catch (e) {
+                    console.error("Failed to load trades", e);
+                    return [];
+                }
+            },
+            saveTradeEntry: (entry) => {
+                const current = StorageService.getTradeEntries();
+                const updated = [entry, ...current];
+                localStorage.setItem(TRADES_KEY, JSON.stringify(updated));
+                return updated;
+            },
+            deleteTradeEntry: (id) => {
+                const current = StorageService.getTradeEntries();
+                const updated = current.filter(e => e.id !== id);
+                localStorage.setItem(TRADES_KEY, JSON.stringify(updated));
+                return updated;
+            }
+        };
+
+        // --- UI COMPONENTS ---
+        
+        const Button = ({ 
+            children, 
+            variant = 'primary', 
+            size = 'md', 
+            className = '', 
+            fullWidth = false,
+            ...props 
+        }) => {
+            const baseStyles = "inline-flex items-center justify-center rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]";
+            
+            const variants = {
+                primary: "bg-gold-500 text-slate-950 hover:bg-gold-400 font-bold shadow-[0_0_15px_-3px_rgba(245,158,11,0.4)]",
+                success: "bg-neon-green text-slate-950 hover:bg-emerald-400 font-bold shadow-[0_0_15px_-3px_rgba(16,185,129,0.4)]",
+                secondary: "bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700",
+                danger: "bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/50 hover:border-red-400",
+                ghost: "bg-transparent text-slate-400 hover:text-white hover:bg-white/5",
+                outline: "bg-transparent border border-gold-500/50 text-gold-500 hover:bg-gold-500/10 hover:border-gold-500"
+            };
+
+            const sizes = {
+                xs: "px-2 py-1 text-xs",
+                sm: "px-3 py-1.5 text-xs",
+                md: "px-4 py-2 text-sm",
+                lg: "px-6 py-3 text-base",
+            };
+
+            return (
+                <button 
+                    className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+                    {...props}
+                >
+                    {children}
+                </button>
+            );
+        };
+
+        const Card = ({ children, className = '', title, action, noPadding = false }) => {
+            return (
+                <div className={`relative bg-gunmetal-800 border-none shadow-xl overflow-hidden flex flex-col ${className}`}>
+                     {/* Optional Top Gold Line for Branding */}
+                     {title && <div className="absolute top-0 left-0 w-8 h-[2px] bg-gold-500"></div>}
+                    
+                    {(title || action) && (
+                        <div className="flex justify-between items-center p-5 bg-gunmetal-800">
+                            {title && <h3 className="text-sm font-bold text-white uppercase tracking-widest">{title}</h3>}
+                            {action && <div className="flex items-center">{action}</div>}
+                        </div>
+                    )}
+                    <div className={`${noPadding ? '' : 'p-5'} flex-1 flex flex-col relative z-10`}>
+                        {children}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- SUB COMPONENTS ---
+
+        const StreakCard = ({ entries }) => {
+            const [reminderEnabled, setReminderEnabled] = useState(true);
+            const [currentHour, setCurrentHour] = useState(new Date().getHours());
+
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    setCurrentHour(new Date().getHours());
+                }, 60000);
+                return () => clearInterval(timer);
+            }, []);
+
+            const { streak, hasPostedToday } = useMemo(() => {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const todayStr = today.toISOString().split('T')[0];
+                const uniqueDates = new Set(
+                    entries.map(e => new Date(e.date).toISOString().split('T')[0])
+                );
+
+                const hasPostedToday = uniqueDates.has(todayStr);
+                let currentStreak = 0;
+                const checkDate = new Date(today);
+                if (!hasPostedToday) {
+                    checkDate.setDate(checkDate.getDate() - 1);
+                }
+
+                while (true) {
+                    const dateStr = checkDate.toISOString().split('T')[0];
+                    if (uniqueDates.has(dateStr)) {
+                        currentStreak++;
+                        checkDate.setDate(checkDate.getDate() - 1);
+                    } else {
+                        break;
+                    }
+                }
+                return { streak: currentStreak, hasPostedToday };
+            }, [entries]);
+
+            const showReminder = reminderEnabled && !hasPostedToday && currentHour >= 18;
+
+            const getMessage = () => {
+                if (hasPostedToday) return streak > 1 ? "Streak extended! You're on fire! 🔥" : "Daily goal complete! Great start. 🚀";
+                if (streak > 0) return "Don't let the flame die! Write today. ⏳";
+                return "Ready to start a new streak? Capture your day!";
+            };
+
+            return (
+                <Card className={`relative overflow-hidden transition-colors duration-500 ${showReminder ? 'border border-gold-500/40' : ''} bg-gradient-to-br from-gunmetal-800 to-gunmetal-900`}>
+                    <button 
+                        onClick={() => setReminderEnabled(!reminderEnabled)}
+                        className="absolute top-3 right-3 text-slate-500 hover:text-gold-400 transition-colors z-20"
+                        title={reminderEnabled ? "Mute Reminder" : "Enable Daily Reminder"}
+                    >
+                        {reminderEnabled ? <Bell size={14} /> : <Bell size={14} className="opacity-50" />}
+                    </button>
+
+                    <div className="flex items-center justify-between relative z-10 p-1">
+                        <div className="flex items-center gap-4">
+                            <div className={`w-12 h-12 rounded-none flex items-center justify-center border transition-all duration-500 ${streak > 0 ? 'bg-gold-500/10 border-gold-500' : 'bg-slate-800 border-slate-700'}`}>
+                                <Flame className={`w-6 h-6 transition-all duration-500 ${streak > 0 ? 'text-gold-500 fill-gold-500 animate-pulse' : 'text-slate-600 opacity-40'}`} />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-2xl font-bold text-white font-mono tracking-tighter">{streak}</span>
+                                    <span className="text-xs font-bold text-gold-500 uppercase tracking-widest">Day Streak</span>
+                                </div>
+                                <p className="text-xs text-slate-400 font-medium">{getMessage()}</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-col items-center gap-1 pr-4">
+                            <div className={`transition-all duration-300 ${hasPostedToday ? 'text-gold-500 scale-110' : 'text-slate-600'}`}>
+                                {hasPostedToday ? <CheckCircle2 size={24} /> : <Circle size={24} />}
+                            </div>
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${hasPostedToday ? 'text-gold-500' : 'text-slate-600'}`}>Today</span>
+                        </div>
+                    </div>
+                    {showReminder && (
+                        <div className="mt-3 -mx-5 -mb-5 bg-gold-500/10 border-t border-gold-500/20 p-2 flex items-center justify-center gap-2 animate-fade-in">
+                            <BellRing size={12} className="text-gold-400 animate-bounce" />
+                            <span className="text-[10px] font-bold text-gold-300 uppercase tracking-wide">Reminder: Log your entry</span>
+                        </div>
+                    )}
+                </Card>
+            );
+        };
+
+        const MoodChart = ({ entries }) => {
+            const data = useMemo(() => {
+                const sorted = [...entries].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).slice(-14);
+                return sorted.map(entry => {
+                    const moodObj = MOODS.find(m => m.label === entry.mood);
+                    return {
+                        date: new Date(entry.date).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }),
+                        value: moodObj ? moodObj.value : 0,
+                        label: entry.mood,
+                        fullDate: new Date(entry.date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+                    };
+                });
+            }, [entries]);
+
+            if (entries.length < 2) {
+                return (
+                    <Card title="Emotional Trend" className="min-h-[300px]">
+                        <div className="flex-1 flex flex-col items-center justify-center text-slate-500 space-y-4">
+                            <Activity size={48} className="opacity-20" />
+                            <p className="text-sm">Log a few more entries to unlock analytics.</p>
+                        </div>
+                    </Card>
+                );
+            }
+
+            return (
+                <Card title="Emotional Frequency" className="min-h-[300px]">
+                    <div className="h-full w-full min-h-[250px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorMood" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                                        <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                                <XAxis dataKey="date" stroke="#64748b" tick={{ fontSize: 10, fill: '#64748b' }} tickLine={false} axisLine={false} dy={10} minTickGap={20} />
+                                <YAxis stroke="#64748b" domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} hide />
+                                <Tooltip content={({ active, payload }) => {
+                                    if (active && payload && payload.length) {
+                                        const dataPoint = payload[0].payload;
+                                        return (
+                                            <div className="bg-gunmetal-900 border border-slate-700 p-3 shadow-xl">
+                                                <p className="text-xs text-slate-400 mb-1">{dataPoint.fullDate}</p>
+                                                <p className="text-sm font-semibold text-white flex items-center gap-2">
+                                                    {dataPoint.label} <span className="text-gold-500 font-bold">{dataPoint.value}/5</span>
+                                                </p>
+                                            </div>
+                                        );
+                                    }
+                                    return null;
+                                }} />
+                                <Area type="monotone" dataKey="value" stroke="#f59e0b" strokeWidth={2} fillOpacity={1} fill="url(#colorMood)" animationDuration={1500} />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                </Card>
+            );
+        };
+
+        const JournalModule = () => {
+            const [entries, setEntries] = useState(StorageService.getJournalEntries());
+            const [mood, setMood] = useState('Neutral');
+            const [reflection, setReflection] = useState('');
+            const [selectedActivities, setSelectedActivities] = useState([]);
+            const [isSubmitting, setIsSubmitting] = useState(false);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                setIsSubmitting(true);
+                const newEntry = {
+                    id: crypto.randomUUID(),
+                    date: new Date().toISOString(),
+                    mood,
+                    activities: selectedActivities,
+                    reflection,
+                    createdAt: Date.now(),
+                };
+                setTimeout(() => {
+                    const updated = StorageService.saveJournalEntry(newEntry);
+                    setEntries(updated);
+                    setReflection('');
+                    setSelectedActivities([]);
+                    setMood('Neutral');
+                    setIsSubmitting(false);
+                }, 400);
+            };
+
+            const handleDelete = (id) => {
+                if (window.confirm("Delete this memory?")) {
+                    const updated = StorageService.deleteJournalEntry(id);
+                    setEntries(updated);
+                }
+            };
+
+            const toggleActivity = (activity) => {
+                setSelectedActivities(prev => prev.includes(activity) ? prev.filter(a => a !== activity) : [...prev, activity]);
+            };
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full pb-20 lg:pb-0">
+                    <div className="lg:col-span-4 space-y-6 h-full overflow-y-auto custom-scrollbar pr-2">
+                        <StreakCard entries={entries} />
+                        <Card title="Compose Entry" className="border-t-2 border-t-gold-500">
+                            <form onSubmit={handleSubmit} className="space-y-8">
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Current State</label>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {MOODS.map((m) => (
+                                            <button key={m.label} type="button" onClick={() => setMood(m.label)} className={`relative group flex flex-col items-center justify-center p-3 transition-all duration-200 border ${mood === m.label ? 'bg-slate-800 border-gold-500' : 'bg-slate-900/50 border-slate-700/50 hover:bg-slate-800'}`}>
+                                                <span className={`text-2xl mb-1 ${mood === m.label ? 'scale-110' : ''}`}>{m.emoji}</span>
+                                                <span className={`text-[10px] font-medium ${mood === m.label ? 'text-gold-500' : 'text-slate-400'}`}>{m.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Focus Areas</label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {ACTIVITIES.map(activity => (
+                                            <button key={activity} type="button" onClick={() => toggleActivity(activity)} className={`px-3 py-1.5 text-xs font-medium transition-all border ${selectedActivities.includes(activity) ? 'bg-gold-500 text-slate-950 border-gold-500 font-bold' : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'}`}>
+                                                {activity}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="space-y-3">
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Reflection</label>
+                                    <div className="relative">
+                                        <textarea value={reflection} onChange={(e) => setReflection(e.target.value)} required className="w-full h-48 bg-slate-950 border border-slate-800 p-4 text-sm text-slate-200 focus:ring-1 focus:ring-gold-500 focus:border-gold-500 outline-none resize-none placeholder-slate-700" placeholder="Capture your thoughts..." />
+                                        <div className="absolute bottom-3 right-3 text-[10px] text-slate-600">{reflection.length} chars</div>
+                                    </div>
+                                </div>
+                                <Button type="submit" fullWidth disabled={isSubmitting} size="lg">{isSubmitting ? 'Saving...' : 'Log Entry'}</Button>
+                            </form>
+                        </Card>
+                    </div>
+                    <div className="lg:col-span-8 flex flex-col h-full gap-6 overflow-hidden">
+                        <div className="h-1/3 min-h-[280px]">
+                             <MoodChart entries={entries} />
+                        </div>
+                        <div className="flex-1 flex flex-col min-h-0">
+                             <div className="flex items-center justify-between mb-4 px-1">
+                                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2"><Activity className="w-4 h-4" /> Timeline</h3>
+                                <span className="text-xs text-slate-600 font-mono bg-slate-900 px-2 py-1 border border-slate-800">{entries.length} RECORDS</span>
+                             </div>
+                             <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-10">
+                                {entries.length === 0 ? (
+                                    <div className="h-full flex flex-col items-center justify-center text-slate-600 space-y-4 border border-dashed border-slate-800">
+                                        <BookOpen className="w-8 h-8 opacity-50" />
+                                        <p>Your story begins with a single entry.</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-0 relative pl-4">
+                                        <div className="absolute left-[19px] top-4 bottom-4 w-[1px] bg-slate-800"></div>
+                                        {entries.map((entry, idx) => (
+                                            <div key={entry.id} className="relative pl-10 pb-8 group animate-fade-in" style={{ animationDelay: `${idx * 50}ms` }}>
+                                                <div className="absolute left-[14px] top-5 w-3 h-3 rounded-full bg-slate-900 border border-slate-600 group-hover:border-gold-500 group-hover:bg-gold-500 transition-all z-10"></div>
+                                                <div className="bg-gunmetal-800 border-none p-5 hover:bg-slate-800 transition-all duration-300 shadow-sm group-hover:shadow-md">
+                                                    <div className="flex justify-between items-start mb-3">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="flex flex-col">
+                                                                <span className="text-sm font-bold text-white">{new Date(entry.date).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' })}</span>
+                                                                <span className="text-xs text-slate-500 flex items-center gap-1"><Clock size={10} /> {new Date(entry.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                                            </div>
+                                                            <div className="px-3 py-1 bg-slate-900 text-gold-500 text-xs font-bold border border-slate-700 flex items-center gap-1">
+                                                                <span>{MOODS.find(m => m.label === entry.mood)?.emoji}</span> {entry.mood}
+                                                            </div>
+                                                        </div>
+                                                        <button onClick={() => handleDelete(entry.id)} className="text-slate-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"><Trash2 className="w-4 h-4" /></button>
+                                                    </div>
+                                                    <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap font-light">{entry.reflection}</p>
+                                                    {entry.activities.length > 0 && (
+                                                        <div className="flex gap-2 mt-4 pt-4 border-t border-slate-700/50">
+                                                            {entry.activities.map(act => (
+                                                                <span key={act} className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 bg-slate-950 px-2 py-1 border border-slate-800">{act}</span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                             </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const TradeForm = ({ onSave }) => {
+            const [asset, setAsset] = useState('BTC/USDT');
+            const [direction, setDirection] = useState('Long');
+            const [size, setSize] = useState('');
+            const [entryPrice, setEntryPrice] = useState('');
+            const [exitPrice, setExitPrice] = useState('');
+            const [strategy, setStrategy] = useState(STRATEGIES[0]);
+            const [emotions, setEmotions] = useState(EMOTIONS[0]);
+            const [notes, setNotes] = useState('');
+            const [pnl, setPnl] = useState(0);
+            const [roe, setRoe] = useState(0);
+
+            useEffect(() => {
+                const s = parseFloat(size) || 0;
+                const ep = parseFloat(entryPrice) || 0;
+                const exp = parseFloat(exitPrice) || 0;
+                if (s && ep && exp) {
+                    const diff = direction === 'Long' ? (exp - ep) : (ep - exp);
+                    const calculatedPnl = diff * s;
+                    setPnl(calculatedPnl);
+                    const costBasis = s * ep;
+                    setRoe(costBasis !== 0 ? (calculatedPnl / costBasis) * 100 : 0);
+                } else {
+                    setPnl(0);
+                    setRoe(0);
+                }
+            }, [size, entryPrice, exitPrice, direction]);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const trade = {
+                    id: crypto.randomUUID(),
+                    asset: asset.toUpperCase(),
+                    direction,
+                    size: parseFloat(size),
+                    entryPrice: parseFloat(entryPrice),
+                    exitPrice: parseFloat(exitPrice),
+                    strategy,
+                    emotions,
+                    notes,
+                    pnl,
+                    result: pnl > 0 ? 'Win' : pnl < 0 ? 'Loss' : 'Breakeven',
+                    createdAt: Date.now(),
+                };
+                onSave(trade);
+                setEntryPrice('');
+                setExitPrice('');
+                setNotes('');
+            };
+
+            return (
+                <Card className="h-full border-t-2 border-t-gold-500" title="New Order / Log">
+                    <form onSubmit={handleSubmit} className="flex flex-col h-full space-y-5">
+                        <div className="space-y-3">
+                            <div className="relative">
+                                <label className="label-text">Asset Pair</label>
+                                <input type="text" value={asset} onChange={(e) => setAsset(e.target.value)} className="input-field pl-3 uppercase font-bold tracking-wider text-base" placeholder="BTC/USDT" required />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 bg-slate-900 p-1 border border-slate-800">
+                                <button type="button" onClick={() => setDirection('Long')} className={`flex items-center justify-center gap-2 py-2 transition-all font-bold text-sm ${direction === 'Long' ? 'bg-emerald-600 text-white' : 'text-slate-500 hover:text-slate-300'}`}><TrendingUp size={16} /> Long</button>
+                                <button type="button" onClick={() => setDirection('Short')} className={`flex items-center justify-center gap-2 py-2 transition-all font-bold text-sm ${direction === 'Short' ? 'bg-red-600 text-white' : 'text-slate-500 hover:text-slate-300'}`}><TrendingDown size={16} /> Short</button>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="col-span-2"><label className="label-text">Position Size</label><input type="number" step="any" value={size} onChange={e => setSize(e.target.value)} className="input-field font-mono" placeholder="0.00" required /></div>
+                            <div><label className="label-text">Entry Price</label><input type="number" step="any" value={entryPrice} onChange={e => setEntryPrice(e.target.value)} className="input-field font-mono text-blue-400" placeholder="0.00" required /></div>
+                            <div><label className="label-text">Exit Price</label><input type="number" step="any" value={exitPrice} onChange={e => setExitPrice(e.target.value)} className="input-field font-mono text-purple-400" placeholder="0.00" required /></div>
+                        </div>
+                        <div className="bg-slate-900 border border-slate-800 p-4 space-y-3">
+                            <div className="flex items-center gap-2 text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1 border-b border-slate-800 pb-2"><Calculator size={12} /> Projected Result</div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div><span className="text-[10px] text-slate-500 font-semibold block mb-1">REALIZED PNL</span><div className={`text-xl font-mono font-bold flex items-center gap-1 ${pnl > 0 ? 'text-emerald-500' : pnl < 0 ? 'text-red-500' : 'text-slate-400'}`}>{pnl > 0 ? '+' : ''}{pnl.toFixed(2)} <span className="text-xs font-sans font-normal opacity-70">USD</span></div></div>
+                                <div className="text-right"><span className="text-[10px] text-slate-500 font-semibold block mb-1">ROE %</span><div className={`text-xl font-mono font-bold flex items-center justify-end gap-1 ${roe > 0 ? 'text-emerald-500' : roe < 0 ? 'text-red-500' : 'text-slate-400'}`}>{roe > 0 ? '+' : ''}{roe.toFixed(2)}<Percent size={14} className="opacity-70" /></div></div>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div><label className="label-text">Strategy</label><div className="relative"><select value={strategy} onChange={e => setStrategy(e.target.value)} className="input-field appearance-none">{STRATEGIES.map(s => <option key={s} value={s}>{s}</option>)}</select></div></div>
+                            <div><label className="label-text">Emotion</label><div className="relative"><select value={emotions} onChange={e => setEmotions(e.target.value)} className="input-field appearance-none">{EMOTIONS.map(e => <option key={e} value={e}>{e}</option>)}</select></div></div>
+                        </div>
+                        <div className="flex-1 min-h-[80px]"><label className="label-text mb-1 block">Trade Notes</label><textarea value={notes} onChange={e => setNotes(e.target.value)} className="input-field h-full resize-none leading-relaxed text-xs py-3" placeholder="Execution details..." /></div>
+                        <Button type="submit" fullWidth variant={pnl < 0 ? 'danger' : 'primary'} size="lg"><Save className="w-4 h-4 mr-2" /> LOG TRADE</Button>
+                    </form>
+                </Card>
+            );
+        };
+
+        const AnalyticsDashboard = ({ trades }) => {
+            const stats = useMemo(() => {
+                const totalTrades = trades.length;
+                if (totalTrades === 0) return null;
+                const totalPnL = trades.reduce((acc, t) => acc + t.pnl, 0);
+                const wins = trades.filter(t => t.result === 'Win').length;
+                const winRate = (wins / totalTrades) * 100;
+                const avgWin = wins > 0 ? trades.filter(t => t.pnl > 0).reduce((acc, t) => acc + t.pnl, 0) / wins : 0;
+                const losses = trades.filter(t => t.pnl < 0).length;
+                const avgLoss = losses > 0 ? trades.filter(t => t.pnl < 0).reduce((acc, t) => acc + t.pnl, 0) / losses : 0;
+                const riskReward = avgLoss !== 0 ? Math.abs(avgWin / avgLoss) : 0;
+                const strategies = {};
+                trades.forEach(t => { strategies[t.strategy] = (strategies[t.strategy] || 0) + 1; });
+                const strategyData = Object.keys(strategies).map(k => ({ name: k, value: strategies[k] }));
+                
+                let runningPnL = 0;
+                const sortedTrades = [...trades].sort((a, b) => a.createdAt - b.createdAt);
+                const pnlCurve = sortedTrades.map(t => {
+                    runningPnL += t.pnl;
+                    return {
+                        date: new Date(t.createdAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }),
+                        fullDate: new Date(t.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                        pnl: runningPnL,
+                        tradePnl: t.pnl,
+                        asset: t.asset,
+                        strategy: t.strategy,
+                        direction: t.direction
+                    };
+                });
+                return { totalPnL, winRate, strategyData, totalTrades, pnlCurve, riskReward };
+            }, [trades]);
+
+            if (!stats) return <div className="flex flex-col items-center justify-center h-[500px] text-slate-600"><Activity size={48} className="mb-4 opacity-50" /><p className="text-lg font-medium">No trading data available.</p></div>;
+
+            const COLORS = ['#d97706', '#3b82f6', '#8b5cf6', '#10b981', '#ef4444'];
+
+            return (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card className="!p-0 overflow-hidden relative group">
+                            <div className="p-5 relative z-10"><p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-1">Net PnL</p><p className={`text-3xl font-mono font-bold tracking-tighter ${stats.totalPnL >= 0 ? 'text-gold-500' : 'text-red-500'}`}>{stats.totalPnL >= 0 ? '+' : ''}{stats.totalPnL.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p></div>
+                            <div className={`absolute -right-4 -bottom-4 opacity-10 group-hover:opacity-20 transition-opacity ${stats.totalPnL >= 0 ? 'text-gold-500' : 'text-red-500'}`}><DollarSign size={100} /></div>
+                        </Card>
+                        <Card className="!p-0 overflow-hidden relative group">
+                            <div className="p-5 relative z-10"><p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-1">Win Rate</p><p className="text-3xl font-mono font-bold text-white tracking-tighter">{stats.winRate.toFixed(1)}<span className="text-lg text-slate-500">%</span></p></div>
+                        </Card>
+                        <Card className="!p-0 overflow-hidden relative group">
+                            <div className="p-5 relative z-10"><p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-1">Trades</p><p className="text-3xl font-mono font-bold text-white tracking-tighter">{stats.totalTrades}</p></div>
+                        </Card>
+                        <Card className="!p-0 overflow-hidden relative group">
+                            <div className="p-5 relative z-10"><p className="text-slate-400 text-[10px] uppercase font-bold tracking-widest mb-1">Risk / Reward</p><p className="text-3xl font-mono font-bold text-white tracking-tighter">{stats.riskReward.toFixed(2)}<span className="text-sm text-slate-500 ml-1">R</span></p></div>
+                        </Card>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <Card title="Equity Curve (Cumulative PnL)" className="lg:col-span-2 min-h-[300px]">
+                            <div className="h-[250px] w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart data={stats.pnlCurve} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                                        <defs>
+                                            <linearGradient id="colorPnl" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor={stats.totalPnL >= 0 ? '#d97706' : '#ef4444'} stopOpacity={0.3}/>
+                                                <stop offset="95%" stopColor={stats.totalPnL >= 0 ? '#d97706' : '#ef4444'} stopOpacity={0}/>
+                                            </linearGradient>
+                                        </defs>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                                        <XAxis dataKey="date" stroke="#64748b" tick={{fontSize: 10}} tickLine={false} axisLine={false} dy={10} minTickGap={30} />
+                                        <YAxis stroke="#64748b" tick={{fontSize: 10}} tickLine={false} axisLine={false} tickFormatter={(val) => `$${val}`} width={60} />
+                                        <Tooltip content={({ active, payload }) => {
+                                            if (active && payload && payload.length) {
+                                                const data = payload[0].payload;
+                                                return (
+                                                    <div className="bg-gunmetal-900 border border-slate-700 p-3 shadow-xl min-w-[180px]">
+                                                        <p className="text-[10px] text-slate-500 mb-2 uppercase tracking-wider font-bold">{data.fullDate}</p>
+                                                        <div className="space-y-3">
+                                                            <div className="flex justify-between items-center gap-4"><span className="text-xs text-slate-400">Total Equity</span><span className={`text-sm font-mono font-bold ${data.pnl >= 0 ? 'text-gold-500' : 'text-red-400'}`}>{data.pnl >= 0 ? '+' : ''}${data.pnl.toLocaleString(undefined, {minimumFractionDigits: 2})}</span></div>
+                                                            <div className="h-px bg-slate-800 w-full" />
+                                                            <div className="flex justify-between items-center gap-4"><div className="flex flex-col"><div className="flex items-center gap-1.5"><span className="text-[11px] font-bold text-white">{data.asset}</span><span className={`text-[9px] px-1 rounded uppercase font-bold ${data.direction === 'Long' ? 'text-green-400 bg-green-900/30' : 'text-red-400 bg-red-900/30'}`}>{data.direction}</span></div><span className="text-[10px] text-slate-500 mt-0.5">{data.strategy}</span></div><div className="text-right"><div className="text-[10px] text-slate-500 mb-0.5">Last Trade</div><span className={`text-xs font-mono font-bold ${data.tradePnl >= 0 ? 'text-gold-500' : 'text-red-400'}`}>{data.tradePnl >= 0 ? '+' : ''}${data.tradePnl.toLocaleString(undefined, {minimumFractionDigits: 2})}</span></div></div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                            return null;
+                                        }} />
+                                        <Area type="monotone" dataKey="pnl" stroke={stats.totalPnL >= 0 ? '#d97706' : '#ef4444'} fillOpacity={1} fill="url(#colorPnl)" strokeWidth={2} activeDot={{ r: 4, strokeWidth: 2, fill: '#0f172a', stroke: '#fff' }} />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </Card>
+                        <Card title="Strategy Allocation" className="min-h-[300px]">
+                            <div className="h-[250px] w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie data={stats.strategyData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                                            {stats.strategyData.map((entry, index) => (<Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke="rgba(0,0,0,0)" />))}
+                                        </Pie>
+                                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155' }} itemStyle={{ color: '#fff' }} />
+                                        <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '11px', color: '#94a3b8' }} />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+            );
+        };
+
+        const CryptoModule = () => {
+            const [trades, setTrades] = useState(StorageService.getTradeEntries());
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const handleSave = (entry) => setTrades(StorageService.saveTradeEntry(entry));
+            const handleDelete = (id) => { if (confirm('Delete this trade log permanently?')) setTrades(StorageService.deleteTradeEntry(id)); };
+
+            return (
+                <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 h-full pb-20 xl:pb-0">
+                    <div className="xl:col-span-1 h-full overflow-y-auto custom-scrollbar">
+                        <TradeForm onSave={handleSave} />
+                    </div>
+                    <div className="xl:col-span-3 h-full flex flex-col space-y-6 overflow-hidden">
+                        <div className="flex space-x-1 bg-slate-900/50 p-1 self-start border border-slate-800">
+                            <button onClick={() => setActiveTab('dashboard')} className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${activeTab === 'dashboard' ? 'bg-slate-800 text-gold-500' : 'text-slate-500'}`}><TrendingUp size={14} /> Dashboard</button>
+                            <button onClick={() => setActiveTab('history')} className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${activeTab === 'history' ? 'bg-slate-800 text-gold-500' : 'text-slate-500'}`}><History size={14} /> Full Ledger ({trades.length})</button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-10">
+                            {activeTab === 'dashboard' ? <AnalyticsDashboard trades={trades} /> : (
+                                <Card title="Complete Trade Ledger" noPadding>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left text-sm text-slate-400">
+                                            <thead className="text-[10px] uppercase bg-gunmetal-950 text-slate-500 font-bold tracking-wider">
+                                                <tr><th className="px-6 py-4">Date</th><th className="px-6 py-4">Asset</th><th className="px-6 py-4">Side</th><th className="px-6 py-4">Setup</th><th className="px-6 py-4 text-right">Entry / Exit</th><th className="px-6 py-4 text-right">PnL</th><th className="px-6 py-4">Notes</th><th className="px-6 py-4"></th></tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-800/50">
+                                                {[...trades].reverse().map(trade => (
+                                                    <tr key={trade.id} className="hover:bg-slate-800/30 transition-colors group">
+                                                        <td className="px-6 py-4 font-mono text-xs text-slate-500">{new Date(trade.createdAt).toLocaleDateString()}</td>
+                                                        <td className="px-6 py-4 font-bold text-white group-hover:text-gold-500">{trade.asset}</td>
+                                                        <td className="px-6 py-4"><span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${trade.direction === 'Long' ? 'text-green-400 bg-green-400/10' : 'text-red-400 bg-red-400/10'}`}>{trade.direction}</span></td>
+                                                        <td className="px-6 py-4 text-xs">{trade.strategy}</td>
+                                                        <td className="px-6 py-4 text-right font-mono text-xs"><div className="text-slate-300">{trade.entryPrice}</div><div className="text-slate-500">→ {trade.exitPrice}</div></td>
+                                                        <td className={`px-6 py-4 text-right font-mono font-bold ${trade.pnl > 0 ? 'text-green-400' : 'text-red-400'}`}>{trade.pnl > 0 ? '+' : ''}{trade.pnl.toFixed(2)}</td>
+                                                        <td className="px-6 py-4 max-w-[200px]">{trade.notes ? <div className="text-xs text-slate-500 truncate cursor-help border-b border-dashed border-slate-800" title={trade.notes}>{trade.notes}</div> : <span className="text-slate-700 italic opacity-20">-</span>}</td>
+                                                        <td className="px-6 py-4 text-right"><button onClick={() => handleDelete(trade.id)} className="text-slate-600 hover:text-red-500"><Trash2 size={14} /></button></td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                        {trades.length === 0 && <div className="p-10 text-center text-slate-600">No trade history found.</div>}
+                                    </div>
+                                </Card>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeModule, setActiveModule] = useState('journal');
+
+            return (
+                <div className="min-h-screen bg-gunmetal-950 bg-grid text-slate-200 font-sans selection:bg-gold-500 selection:text-slate-900 flex flex-col md:flex-row overflow-hidden relative">
+                    <nav className="hidden md:flex flex-col w-20 lg:w-72 bg-gunmetal-900/40 border-r border-white/5 h-screen z-40 relative">
+                        <div className="p-6 flex items-center gap-3 mb-8">
+                            <div className="w-10 h-10 bg-gradient-to-br from-gold-500 to-gold-600 flex items-center justify-center shadow-lg shadow-gold-500/20">
+                                <BrainCircuit className="text-slate-950 w-6 h-6" />
+                            </div>
+                            <div className="hidden lg:block">
+                                <h1 className="font-bold text-lg text-white leading-tight">Trade & Reflect</h1>
+                                <p className="text-[10px] text-slate-500 font-mono tracking-widest uppercase">Pro Terminal</p>
+                            </div>
+                        </div>
+                        <div className="flex-1 space-y-2 px-4">
+                            <button onClick={() => setActiveModule('journal')} className={`w-full flex items-center gap-3 px-3 py-3 transition-all duration-300 border relative overflow-hidden ${activeModule === 'journal' ? 'bg-slate-800 border-slate-700' : 'border-transparent hover:bg-slate-800/50 text-slate-400'}`}>
+                                {activeModule === 'journal' && <div className="absolute left-0 top-0 bottom-0 w-1 bg-gold-500"></div>}
+                                <div className={`p-2 ${activeModule === 'journal' ? 'bg-gold-500 text-slate-900' : 'bg-slate-800 text-slate-400'}`}><Book size={20} /></div>
+                                <div className="text-left hidden lg:block"><div className={`font-semibold text-sm ${activeModule === 'journal' ? 'text-white' : ''}`}>Journal</div><div className="text-[10px] text-slate-500 font-medium">Daily reflection</div></div>
+                            </button>
+                            <button onClick={() => setActiveModule('crypto')} className={`w-full flex items-center gap-3 px-3 py-3 transition-all duration-300 border relative overflow-hidden ${activeModule === 'crypto' ? 'bg-slate-800 border-slate-700' : 'border-transparent hover:bg-slate-800/50 text-slate-400'}`}>
+                                {activeModule === 'crypto' && <div className="absolute left-0 top-0 bottom-0 w-1 bg-gold-500"></div>}
+                                <div className={`p-2 ${activeModule === 'crypto' ? 'bg-gold-500 text-slate-900' : 'bg-slate-800 text-slate-400'}`}><LineChart size={20} /></div>
+                                <div className="text-left hidden lg:block"><div className={`font-semibold text-sm ${activeModule === 'crypto' ? 'text-white' : ''}`}>Trading Log</div><div className="text-[10px] text-slate-500 font-medium">PnL & Analytics</div></div>
+                            </button>
+                        </div>
+                    </nav>
+                    
+                    {/* Mobile Nav */}
+                     <div className="md:hidden bg-slate-900/80 border-b border-slate-800 p-4 flex justify-between items-center z-50 sticky top-0">
+                         <div className="flex items-center gap-2">
+                             <div className="w-8 h-8 bg-gold-500 flex items-center justify-center"><BrainCircuit className="text-slate-950 w-5 h-5" /></div>
+                             <span className="font-bold text-white">Trade & Reflect</span>
+                         </div>
+                      </div>
+                      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around p-3 z-50 pb-5">
+                          <button onClick={() => setActiveModule('journal')} className={`flex flex-col items-center gap-1 ${activeModule === 'journal' ? 'text-gold-500' : 'text-slate-500'}`}><Book size={24} /><span className="text-[10px]">Journal</span></button>
+                          <button onClick={() => setActiveModule('crypto')} className={`flex flex-col items-center gap-1 ${activeModule === 'crypto' ? 'text-gold-500' : 'text-slate-500'}`}><LineChart size={24} /><span className="text-[10px]">Crypto</span></button>
+                      </div>
+
+                    <main className="flex-1 h-[calc(100vh-64px)] md:h-screen overflow-hidden relative z-10">
+                        <div className="h-full p-4 md:p-8 overflow-y-auto overflow-x-hidden relative custom-scrollbar">
+                            <header className="mb-8 flex justify-between items-end animate-fade-in">
+                                <div>
+                                    <h2 className="text-3xl font-bold text-white mb-2 tracking-tight">{activeModule === 'journal' ? 'Daily Reflection' : 'Trading Center'}</h2>
+                                    <p className="text-slate-400 text-sm max-w-md leading-relaxed">{activeModule === 'journal' ? 'Master your psychology. Visualize emotional trends.' : 'Data-driven execution. Track every trade to identify your edge.'}</p>
+                                </div>
+                                <div className="hidden md:block text-right">
+                                    <div className="text-xs font-mono text-gold-500 mb-1">SYSTEM ONLINE</div>
+                                    <div className="text-sm font-medium text-slate-300">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+                                </div>
+                            </header>
+                            <div className="h-full pb-20">{activeModule === 'journal' ? <JournalModule /> : <CryptoModule />}</div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+    
+    <style>
+      /* Inject style overrides for input fields within the script scope */
+      .label-text { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; display: block; }
+      .input-field { width: 100%; background-color: #020617; border: 1px solid #1e293b; border-radius: 0; padding: 10px; color: #e2e8f0; font-size: 14px; outline: none; transition: all 0.2s; }
+      .input-field:focus { border-color: #f59e0b; ring: 1px solid #f59e0b; }
+      .input-field::placeholder { color: #334155; }
+    </style>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
